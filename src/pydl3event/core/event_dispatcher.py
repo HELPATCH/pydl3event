@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from pydl3event.core.event_invoke_phase import EventInvokePhase
 from pydl3event.core.event_path import EventPath
 from pydl3event.core.phase_type import PhaseType
+from pydl3event.core.event_target import EventTarget
 
 if TYPE_CHECKING:
     from pydl3event.core.event import Event
@@ -58,12 +59,48 @@ class EventDispatcher:
         event_path: EventPath = EventPath()
         event_path.build_path_from_node(original_target=node)
 
-        if not (
-            event.propagation_stopped and
-            event_path.path is None
-        ):
+        event.reset_before_dispatch()
+
+        if not event.propagation_stopped and event_path.path:
             event.set_event_path(event_path)
-            await self.dispatch_event_in_dom(
-                event=event,
-                path=event_path,
+            await self.dispatch_event_in_dom(event, event_path)
+
+        event.reset_after_dispatch()
+
+        if (
+            not event.default_prevented and
+            not event.default_handled
+        ):
+            final_target: EventTarget | None = event.target
+            event.set_target(node)
+            await self.call_default_event_handlers_in_bubbling_order(
+                event,
+                event_path,
             )
+            event.set_target(final_target)
+
+    async def call_default_event_handlers_in_bubbling_order(
+        self,
+        event: Event,
+        path: EventPath,
+    ) -> None:
+        if not path.path:
+            return
+
+        root_node: Node | None = path.path[0].node
+        if root_node is None:
+            return
+
+        await root_node.default_event_handler(event)
+        if (
+            event.default_handled or not event.bubbles or
+            event.default_prevented
+        ):
+            return
+
+        for item in path.path[1:]:
+            current_node: Node | None = item.node
+            if current_node:
+                await current_node.default_event_handler(event)
+                if (event.default_prevented or event.default_handled):
+                    return

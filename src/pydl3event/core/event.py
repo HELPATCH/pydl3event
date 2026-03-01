@@ -4,6 +4,7 @@ import time
 from typing import TYPE_CHECKING
 
 from pydl3event.core.event_init import EventInit
+from pydl3event.core.event_options import EventIsTrusted
 from pydl3event.core.event_path import EventPath
 from pydl3event.core.phase_type import PhaseType
 
@@ -14,10 +15,14 @@ if TYPE_CHECKING:
 
 
 class Event:
+    IsTrusted = EventIsTrusted
+
     def __init__(
         self,
         type: str,
         initializer: EventInit | None = None,
+        is_trusted: IsTrusted | None = None,
+        create_time: float | None = None,
     ) -> None:
         self._type = type
 
@@ -29,14 +34,25 @@ class Event:
         self._bubbles = initializer.bubbles
         self._cancelable = initializer.cancelable
 
-        self._timestamp: float = time.monotonic()
-
         self._current_target: EventTarget | None = None
         self._event_path: EventPath
         self._target: EventTarget | None = None
 
         self._propagation_stopped = False
         self._immediate_propagation_stopped = False
+
+        self._was_canceled: bool = False
+        self._default_handled: bool = False
+
+        if is_trusted:
+            self._is_trusted = is_trusted == self.IsTrusted
+        else:
+            self._is_trusted = bool(self.IsTrusted.YES)
+
+        if create_time is None:
+            create_time = time.monotonic()
+
+        self._timestamp: float = create_time
 
     @property
     def type(self) -> str:
@@ -94,6 +110,13 @@ class Event:
         self._immediate_propagation_stopped = True
 
     @property
+    def is_trusted(self) -> bool:
+        return self._is_trusted
+
+    def set_untrusted(self) -> None:
+        self._is_trusted = False
+
+    @property
     def propagation_stopped(self) -> bool:
         return (
             self._propagation_stopped or
@@ -104,5 +127,26 @@ class Event:
     def immediate_propagation_stopped(self) -> bool:
         return self._immediate_propagation_stopped
 
+    def reset_before_dispatch(self) -> None:
+        self._default_handled = False
+
     def reset_after_dispatch(self) -> None:
         self.set_current_target(current_target=None)
+
+    @property
+    def default_prevented(self) -> bool:
+        return self._was_canceled
+
+    def prevent_default(self) -> None:
+        self.set_canceled_flag_if_possible()
+
+    @property
+    def default_handled(self) -> bool:
+        return self._default_handled
+
+    def set_default_handled(self) -> None:
+        self._default_handled = True
+
+    def set_canceled_flag_if_possible(self) -> None:
+        if self.cancelable:
+            self._was_canceled = True

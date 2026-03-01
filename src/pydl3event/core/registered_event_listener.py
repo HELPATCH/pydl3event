@@ -1,29 +1,39 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Self
 
 from pydl3event.core.event_listener import (
     EventListener,
 )
 
 
-@dataclass
 class RegisteredEventListener:
-    _callback: EventListener
-    _use_capture: bool = False
-    _once: bool = False
+    @dataclass
+    class Options:
+        capture: bool = False
+        once: bool = False
+        trusted_only: bool = False
+
+    def __init__(
+        self,
+        listener: EventListener,
+        options: Options | None = None,
+    ) -> None:
+        if options is None:
+            options = self.Options()
+
+        self._use_capture = options.capture
+        self._is_once = options.once
+        self._trusted_only = options.trusted_only
+        self._callback = listener
 
     @classmethod
     def create(
         cls,
-        callback: EventListener,
-        use_capture: bool,
-        once: bool,
-    ) -> Self:
-        return cls(
-            _callback=callback,
-            _use_capture=use_capture,
-            _once=once,
-        )
+        listener: EventListener,
+        options: Options | None = None,
+    ) -> RegisteredEventListener:
+        return RegisteredEventListener(listener, options)
 
     @property
     def callback(self) -> EventListener:
@@ -35,4 +45,8 @@ class RegisteredEventListener:
 
     @property
     def is_once(self) -> bool:
-        return self._once
+        return self._is_once
+
+    @property
+    def trusted_only(self) -> bool:
+        return self._trusted_only

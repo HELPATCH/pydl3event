@@ -32,3 +32,9 @@ class Node(EventTarget):
 
     def set_parent_node(self, parent: Node) -> None:
         self._parent_node = parent
+
+    async def default_event_handler(self, event: Event) -> None:
+        if (event.target != self):
+            return
+
+        event_type: str = event.type  # noqa: F841

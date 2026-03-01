@@ -24,6 +24,10 @@ class EventContext:
         self._target = origin
 
     @property
+    def node(self) -> Node | None:
+        return self._node
+
+    @property
     def current_target(self) -> EventTarget:
         return self._current_target
 

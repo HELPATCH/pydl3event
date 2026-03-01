@@ -19,8 +19,8 @@ class EventPath:
         self,
         original_target: Node,
     ) -> None:
-        node: Node | None = original_target 
-        target: EventTarget | None = node 
+        node: Node | None = original_target
+        target: EventTarget | None = node
 
         while node is not None:
             context: EventContext = EventContext(

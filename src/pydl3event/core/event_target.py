@@ -36,15 +36,6 @@ class EventTarget:
     def event_target_data(self) -> EventTargetData | None:
         return self._event_target_data
 
-    async def dispatch_event_for_bindings(
-        self,
-        event: Event,
-    ) -> bool:
-        await self.dispatch_event(
-            event=event,
-        )
-        return True
-
     async def dispatch_event(
         self,
         event: Event,
@@ -68,23 +59,28 @@ class EventTarget:
         self,
         type: str,
         listener: EventListener,
-        options: AddEventListenerOptions | bool | None = None,
+        variant: AddEventListenerOptions | bool | None = None,
     ) -> bool:
-        if isinstance(options, bool):
-            effective_options = AddEventListenerOptions(
-                capture=options,
+        if isinstance(variant, bool):
+            options = AddEventListenerOptions(
+                capture=variant,
             )
-        elif isinstance(options, AddEventListenerOptions):
-            effective_options = options
+        elif isinstance(variant, AddEventListenerOptions):
+            options = variant
         else:
-            effective_options = AddEventListenerOptions()
+            options = AddEventListenerOptions()
+
+        trusted_only: bool = False
 
         if (
             not self._ensure_event_target_data().event_listener_map.add(
                 type=type,
                 listener=listener,
-                capture=effective_options.capture,
-                once=effective_options.once,
+                options=RegisteredEventListener.Options(
+                    capture=options.capture,
+                    once=options.once,
+                    trusted_only=trusted_only,
+                ),
             )
         ):
             return False
@@ -111,6 +107,18 @@ class EventTarget:
             return True
 
         return False
+
+    async def dispatch_event_for_bindings(
+        self,
+        event: Event,
+    ) -> bool:
+        await self.dispatch_event(
+            event=event,
+        )
+
+        event.set_untrusted()
+
+        return True
 
     async def fire_event_listeners(
         self,
@@ -150,6 +158,12 @@ class EventTarget:
             if (
                 phase == EventInvokePhase.BUBBLING and
                 registered_listener.use_capture
+            ):
+                continue
+
+            if (
+                not event.is_trusted and
+                registered_listener.trusted_only
             ):
                 continue
 

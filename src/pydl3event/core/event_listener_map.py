@@ -1,5 +1,3 @@
-from dataclasses import dataclass, field
-
 from pydl3event.core.event_listener import (
     EventListener,
 )
@@ -8,20 +6,15 @@ from pydl3event.core.registered_event_listener import (
 )
 
 
-@dataclass
 class EventListenerMap:
-    _entries: dict[str, list[RegisteredEventListener]] = (
-        field(
-            default_factory=dict[str, list[RegisteredEventListener]],
-        )
-    )
+    def __init__(self) -> None:
+        self._entries: dict[str, list[RegisteredEventListener]] = {}
 
     def add(
         self,
         type: str,
         listener: EventListener,
-        capture: bool = False,
-        once: bool = False,
+        options: RegisteredEventListener.Options,
     ) -> bool:
         registered_listeners: list[RegisteredEventListener] | None = (
             self.find(type=type)
@@ -30,15 +23,14 @@ class EventListenerMap:
             if self.find_listener(
                 listeners=registered_listeners,
                 listener=listener,
-                use_capture=capture,
+                use_capture=options.capture,
             ) is not None:
                 return False
 
             registered_listeners.append(
                 RegisteredEventListener.create(
-                    callback=listener,
-                    use_capture=capture,
-                    once=once,
+                    listener=listener,
+                    options=options,
                 )
             )
             return True
@@ -49,9 +41,8 @@ class EventListenerMap:
 
         new_listener: RegisteredEventListener = (
             RegisteredEventListener.create(
-                callback=listener,
-                use_capture=capture,
-                once=once,
+                listener=listener,
+                options=options,
             )
         )
 
